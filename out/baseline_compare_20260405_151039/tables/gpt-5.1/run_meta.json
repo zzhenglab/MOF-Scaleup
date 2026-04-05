@@ -1,0 +1,13 @@
+{
+  "model_name": "gpt-5.1",
+  "run_tag": "20260405_151039",
+  "c_hat": 0.8888239001535275,
+  "best_threshold": 0.78,
+  "best_val_gold_balanced_accuracy": 0.9468085106382979,
+  "n_val_gold": 65,
+  "n_test_gold": 73,
+  "n_val_deploy": 441,
+  "n_test_deploy": 367,
+  "strict_output_rate_test_gold": 1.0,
+  "strict_output_rate_test_deploy": 1.0
+}

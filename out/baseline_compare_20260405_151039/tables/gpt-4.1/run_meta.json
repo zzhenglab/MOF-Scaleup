@@ -1,0 +1,13 @@
+{
+  "model_name": "gpt-4.1",
+  "run_tag": "20260405_151039",
+  "c_hat": 0.6156053858628445,
+  "best_threshold": 0.535,
+  "best_val_gold_balanced_accuracy": 0.8683574879227053,
+  "n_val_gold": 65,
+  "n_test_gold": 73,
+  "n_val_deploy": 441,
+  "n_test_deploy": 367,
+  "strict_output_rate_test_gold": 1.0,
+  "strict_output_rate_test_deploy": 1.0
+}

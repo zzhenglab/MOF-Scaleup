@@ -1,0 +1,19 @@
+{
+  "run_tag": "20260405_140759",
+  "model_id": "ft:gpt-4.1-2025-04-14:deep-synthesis-lab:scale-up-score:DR7MY0RW",
+  "seed": 7,
+  "temperature": 0,
+  "top_p": 1,
+  "max_tokens": 2,
+  "top_logprobs": 5,
+  "use_platt": true,
+  "bootstrap_n": 1000,
+  "c_hat": 0.8370453056976015,
+  "best_threshold": 0.3875,
+  "best_val_gold_balanced_accuracy": 0.9893617021276595,
+  "n_val_gold": 65,
+  "n_test_gold": 73,
+  "n_val_deploy": 441,
+  "n_test_deploy": 367,
+  "n_misaligned_rows": 0
+}
