@@ -1,0 +1,47 @@
+{
+  "_comment": "Solvent alias table. Keys are human-readable aliases (case-insensitive, punctuation-tolerant). Values are [canonical_full_name, canonical_abbreviation]. Keys are normalized at load time via _normalize_key(), so spacing, hyphens, and case variants are all resolved automatically.",
+
+  "water":            ["water", "H2O"],
+  "H2O":              ["water", "H2O"],
+  "deionized water":  ["water", "H2O"],
+  "deionised water":  ["water", "H2O"],
+  "DI water":         ["water", "H2O"],
+  "distilled water":  ["water", "H2O"],
+
+  "N,N-dimethylformamide": ["N,N-dimethylformamide", "DMF"],
+  "dimethylformamide":     ["N,N-dimethylformamide", "DMF"],
+  "DMF":                   ["N,N-dimethylformamide", "DMF"],
+
+  "ethanol":       ["ethanol", "EtOH"],
+  "EtOH":          ["ethanol", "EtOH"],
+  "ethyl alcohol": ["ethanol", "EtOH"],
+
+  "methanol":       ["methanol", "MeOH"],
+  "MeOH":           ["methanol", "MeOH"],
+  "methyl alcohol": ["methanol", "MeOH"],
+
+  "N,N-diethylformamide": ["N,N-diethylformamide", "DEF"],
+  "diethylformamide":     ["N,N-diethylformamide", "DEF"],
+  "DEF":                  ["N,N-diethylformamide", "DEF"],
+
+  "N,N-dimethylacetamide": ["N,N-dimethylacetamide", "DMAc"],
+  "dimethylacetamide":     ["N,N-dimethylacetamide", "DMAc"],
+  "DMAc":                  ["N,N-dimethylacetamide", "DMAc"],
+  "DMA":                   ["N,N-dimethylacetamide", "DMAc"],
+
+  "dimethyl sulfoxide": ["dimethyl sulfoxide", "DMSO"],
+  "dimethylsulfoxide":  ["dimethyl sulfoxide", "DMSO"],
+  "DMSO":               ["dimethyl sulfoxide", "DMSO"],
+
+  "acetonitrile": ["acetonitrile", "MeCN"],
+  "MeCN":         ["acetonitrile", "MeCN"],
+  "ACN":          ["acetonitrile", "MeCN"],
+
+  "acetone": ["acetone", "acetone"],
+
+  "tetrahydrofuran": ["tetrahydrofuran", "THF"],
+  "THF":             ["tetrahydrofuran", "THF"],
+
+  "1,4-dioxane": ["1,4-dioxane", "1,4-dioxane"],
+  "dioxane":     ["1,4-dioxane", "1,4-dioxane"]
+}

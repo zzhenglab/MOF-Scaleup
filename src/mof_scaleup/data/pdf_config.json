@@ -1,0 +1,49 @@
+{
+  "_comment": "Tunable parameters for pdf.py. Edit here to adjust truncation behaviour without touching source code.",
+
+  "max_article_chars": 1200000,
+  "max_si_chars": 1200000,
+
+  "truncation": {
+    "default_max_chars": 120000,
+    "window": 1800,
+    "merge_gap": 300,
+    "max_spans": 140,
+    "min_focused_chars_ratio": 3,
+    "head_ratio": 3,
+    "tail_ratio": 4
+  },
+
+  "focus_keywords": [
+    "experimental",
+    "materials",
+    "methods",
+    "synthesis",
+    "preparation",
+    "solvothermal",
+    "hydrothermal",
+    "scale-up",
+    "gram",
+    "multi-gram",
+    "kilogram",
+    "activation",
+    "yield",
+    "washed",
+    "vacuum",
+    "autoclave",
+    "supporting information",
+    "supporting info",
+    "dmf",
+    "ethanol",
+    "water",
+    "solvent",
+    "mixture",
+    "v/v",
+    "ratio",
+    "mmol",
+    "mol",
+    "reflux",
+    "stirred",
+    "filtration"
+  ]
+}
