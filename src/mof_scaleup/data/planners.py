@@ -14,10 +14,10 @@ SolventAliasPlanner
 Usage (CLI)
 -----------
     # keyword planner
-    python -m src.data.planners pdf  [--out PATH] [--target N] [--model M]
+    python -m mof_scaleup.data.planners pdf  [--out PATH] [--target N] [--model M]
 
     # solvent alias planner
-    python -m src.data.planners solvent [--out PATH] [--target N] [--model M]
+    python -m mof_scaleup.data.planners solvent [--out PATH] [--target N] [--model M]
 
 Both planners lazy-import ``openai`` so the rest of the package stays
 importable without the openai package installed.
@@ -99,7 +99,7 @@ class PdfConfigPlanner:
     -------
     ::
 
-        from src.data.planners import PdfConfigPlanner
+        from mof_scaleup.data.planners import PdfConfigPlanner
         PdfConfigPlanner(target=100).build()
     """
 
