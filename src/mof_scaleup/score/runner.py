@@ -95,10 +95,21 @@ def make_call_kwargs(
 
     Handles two families:
 
-    * ``gpt-5.x`` reasoning models — disable reasoning for speed, use
-      ``reasoning_effort="none"`` and a larger token budget.
+    * ``gpt-5.1`` reasoning model — disable reasoning for speed, use
+      ``reasoning_effort="none"`` and a larger token budget.  Logprobs are
+      available and requested so downstream ``prob_P`` extraction works.
     * ``gpt-4.x`` and fine-tuned variants — standard temperature=0 with
       logprobs so token-level probabilities can be extracted.
+
+    Other ``gpt-5.x`` variants (e.g. ``gpt-5``, ``gpt-5.2``) are *not*
+    supported because their logprobs availability is unknown and omitting them
+    causes ``ScoringPipeline.fit()`` to fail on missing ``prob_P`` values.
+    Pass a ``gpt-5.1`` or ``gpt-4.x`` model name instead.
+
+    Raises
+    ------
+    ValueError
+        If the model name matches ``gpt-5`` but is not ``gpt-5.1``.
     """
     name = model_name.lower()
     base: Dict[str, Any] = {"model": model_name, "messages": messages, "seed": SEED}
@@ -110,10 +121,12 @@ def make_call_kwargs(
             "logprobs": True, "top_logprobs": TOP_LOGPROBS,
         })
     elif re.match(r"gpt-5", name):
-        base.update({
-            "reasoning_effort": "minimal",
-            "max_completion_tokens": MAX_TOKENS,
-        })
+        raise ValueError(
+            f"Model '{model_name}' is not supported by make_call_kwargs. "
+            "Only 'gpt-5.1' is supported in the gpt-5 family because other "
+            "variants do not reliably expose logprobs, which are required for "
+            "prob_P extraction in ScoringPipeline. Use gpt-5.1 or a gpt-4.x model."
+        )
     else:
         base.update({
             "temperature": TEMPERATURE, "top_p": TOP_P,
