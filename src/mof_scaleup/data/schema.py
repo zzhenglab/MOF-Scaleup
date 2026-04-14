@@ -255,7 +255,17 @@ def _load_solvent_aliases() -> Dict[str, Tuple[str, str]]:
     }
 
 
-SOLVENT_ALIAS_TO_CANONICAL: Dict[str, Tuple[str, str]] = _load_solvent_aliases()
+SOLVENT_ALIAS_TO_CANONICAL: Dict[str, Tuple[str, str]] = {}
+_alias_initialized: bool = False
+
+
+def _ensure_aliases() -> None:
+    """Lazy-initialize the alias table on first use (not at import time)."""
+    global SOLVENT_ALIAS_TO_CANONICAL, _alias_initialized
+    if _alias_initialized:
+        return
+    _alias_initialized = True
+    SOLVENT_ALIAS_TO_CANONICAL = _load_solvent_aliases()
 
 
 def canonicalize_solvent_component(
@@ -263,6 +273,7 @@ def canonicalize_solvent_component(
 ) -> Optional[SolventComponent]:
     if comp is None:
         return None
+    _ensure_aliases()
     name_key = _normalize_key(comp.name_full or "")
     abbr_key = _normalize_key(comp.abbreviation or "")
     canonical = SOLVENT_ALIAS_TO_CANONICAL.get(

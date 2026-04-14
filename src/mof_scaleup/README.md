@@ -57,7 +57,7 @@ Performs a three-step calibration on the model's raw logprob, calculating classi
 | Files | Functions |
 |------|------|
 | `metrics.py` | logprob extraction (P(P) / P(U)); gold benchmark metrics (balanced accuracy, MCC, ROC-AUC, etc.); deployment ranking metrics (AP, precision@k, per-paper MRR); bootstrap confidence intervals |
-| `pipeline.py` | `ScoringPipeline`: ①PU correction (`prob_P / c_hat`) → ②Platt scaling (sigmoid fitting) → ③Optimal decision threshold (grid search, maximizing balanced accuracy); `fit()` fits on val_gold, `transform()` adds `pu_score / platt_score / pred_binary` columns |
+| `pipeline.py` | `ScoringPipeline`: ①PU correction (`prob_P / c_hat`) → ②Platt scaling (sigmoid fitting) → ③Optimal decision threshold (grid search, maximizing balanced accuracy); `fit()` fits on val_gold, `transform()` adds `raw_q / pu_score / final_score` columns |
 | `runner.py` | `AsyncEvalRunner`: concurrent inference infrastructure, supports retries; `make_call_kwargs()` sets by model type Parameters such as `logprobs` and `reasoning_effort` |
 
 ### `cli.py` — Command Line
