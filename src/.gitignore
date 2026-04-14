@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Secrets - NEVER commit API keys
+.env
+*.env
+credentials.json
+
+# Large data files (keep in releases or external storage)
+*.xlsx
+!synthesis_protocols_dataset.xlsx
+
+# Output artifacts (regeneratable)
+out/eval_outputs_*/
+out/eval_plots_*/
+out/eval_tables_*/
+out/baseline_compare_*/
+out/plots/
+out/*.csv
+out/*.jsonl
+
+# PDF paper sets (too large / copyright)
+P_paper_set/
+U_paper_set/
+mof_scaleup_json/
+mof_synthesis_json/
