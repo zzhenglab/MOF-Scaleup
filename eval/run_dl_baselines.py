@@ -1,4 +1,4 @@
-"""Deep-learning baselines for ESU-MOF scalability prediction.
+"""Deep-learning baselines for scalability prediction.
 
 Covers two neural baselines in the comparison table:
 

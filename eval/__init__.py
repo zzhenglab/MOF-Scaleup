@@ -1,5 +1,5 @@
 """
-Evaluation scripts for the ESU-MOF workflow (Stage 4).
+Evaluation scripts for the workflow (Stage 4).
 """
 
 from .evaluate_finetuned import run_evaluation
