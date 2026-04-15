@@ -1,6 +1,7 @@
 Predicting Synthesis Scalability of Metal-Organic Frameworks
 ============================================================================
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4%20%7C%20gpt--5-412991?logo=openai&logoColor=white)](https://platform.openai.com/)
 ![Last Commit](https://img.shields.io/github/last-commit/zzhenglab/MOF-Scaleup?color=green)
@@ -66,6 +67,8 @@ pip install openai pandas numpy scikit-learn pydantic openpyxl pypdf
 
 
 ## Quick Start
+
+Implementation details for developers see [`Development Doc`](src/mof_scaleup/docs/DEVELOPMENT.md).
 
 ### End-to-end running
 
@@ -216,5 +219,7 @@ print(pipe.gold_metrics(test_df))
 
 
 
+## License
 
+This project is licensed under the MIT License - see [LICENSE](LICENSE) for details.
 
