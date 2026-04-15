@@ -148,7 +148,7 @@ def compute_stats(data_dir: Path = DATA_DIR) -> List[SplitStats]:
 def describe_splits(data_dir: Path = DATA_DIR) -> None:
     """Print a summary of all five splits to stdout."""
     print("=" * 70)
-    print("ESU-MOF  Benchmark Data Splits")
+    print(" Benchmark Data Splits")
     print(f"  Data directory: {data_dir}")
     print("=" * 70)
 

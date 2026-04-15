@@ -4,9 +4,12 @@
    correction, Platt scaling, and threshold selection.
 
 Also provides ``AsyncEvalRunner`` for concurrent LLM inference and all
-metric / logprob-extraction utilities.
+metric / logprob-extraction utilities, plus ``run_evaluation`` which
+orchestrates the full inference + calibration + metrics pipeline used
+during finetune iteration (called by ``mof-scaleup score``).
 """
 
+from .evaluate import DEFAULT_MODEL_ID, run_evaluation
 from .metrics import (
     extract_logprobs_debug,
     gold_metrics,
@@ -26,6 +29,9 @@ from .runner import (
 )
 
 __all__ = [
+    # evaluate
+    "DEFAULT_MODEL_ID",
+    "run_evaluation",
     # pipeline
     "ScoringPipeline",
     # metrics
