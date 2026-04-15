@@ -1,21 +1,31 @@
 # Evaluation scripts
 
-Scripts for evaluating the fine-tuned ESU-MOF model and all comparison
+Scripts for benchmarking the fine-tuned GPT-4.1 model and all comparison
 baselines on the two benchmarks reported in the paper.
 All scripts read JSONL splits produced by `mof-scaleup prepare` from a shared
 data directory (`--data-dir`, default: `out`).
+
+> **Workflow split**
+>
+> * **Finetune-iteration eval** (inference + calibration + metrics) lives in
+>   `src/mof_scaleup/score/evaluate.py` and is invoked via `mof-scaleup score`
+>   or `python eval/evaluate_finetuned.py`.  Run this after each checkpoint to
+>   check model quality.
+> * **Post-prediction bench comparison** (baseline scripts below) load
+>   pre-exported scored CSVs and are self-contained — no API calls required
+>   once predictions are saved.
 
 ---
 
 ## Scripts overview
 
-| Script | Baselines covered | Pre/post-processing |
+| Script | What it does | Dependencies |
 |---|---|---|
-| `evaluate_finetuned.py` | ESU-MOF (Our Model, post fine-tuned GPT-4.1) | OpenAI API → ScoringPipeline |
-| `run_classical_baselines.py` | Random · Stratified · Majority · Rule-water · Rule-composite · LR · RF · GB | featurize() → StandardScaler → sklearn |
-| `run_dl_baselines.py` | BiLSTM (char-level) · BERT (fine-tuned) | PyTorch, protocol text input |
-| `run_oss_llm_baselines.py` | LLaMA-3-8B (zero-shot, local GPU) | HuggingFace transformers |
-| `run_baselines.py` | GPT-4.1 · GPT-5.1 · DeepSeek-V3.2 (zero-shot, API) | OpenAI-compatible async API → ScoringPipeline |
+| `evaluate_finetuned.py` | Thin CLI wrapper — calls `mof_scaleup.score.run_evaluation` (inference + ScoringPipeline) | OpenAI API · `OPENAI_API_KEY` |
+| `run_classical_baselines.py` | Random · Stratified · Majority · Rule-water · Rule-composite · LR · RF · GB | `scikit-learn pandas numpy` |
+| `run_dl_baselines.py` | BiLSTM (char-level) · BERT (fine-tuned) | `torch transformers` · GPU recommended |
+| `run_oss_llm_baselines.py` | LLaMA-3-8B (zero-shot, local GPU) | `transformers accelerate` · GPU ≥ 16 GB |
+| `run_baselines.py` | GPT-4.1 · GPT-5.1 · DeepSeek-V3.2 (zero-shot, API) | OpenAI-compatible async API |
 
 
 
@@ -39,7 +49,7 @@ data directory (`--data-dir`, default: `out`).
 | DeepSeek-V3.2 (zero-shot) | 67.0% | 50.8% | 41.3% | 67.0% |
 | GPT-4.1 (zero-shot) | 77.6% | 77.3% | 54.5% | 81.1% |
 | GPT-5.1 (zero-shot) | 78.5% | 74.3% | 57.8% | 89.2% |
-| **ESU-MOF (ours)** | **91.4%** | **93.2%** | **82.8%** | **95.8%** |
+| **(Ours)** | **91.4%** | **93.2%** | **82.8%** | **95.8%** |
 
 ### Deployment benchmark — P_a vs U (n = 367)
 
@@ -59,7 +69,7 @@ data directory (`--data-dir`, default: `out`).
 | DeepSeek-V3.2 (zero-shot) | 59.3% | 18.3% | 20.0% |
 | GPT-4.1 (zero-shot) | 71.0% | 28.2% | 50.0% |
 | GPT-5.1 (zero-shot) | 74.7% | 28.7% | 50.0% |
-| **ESU-MOF (ours)** | **94.5%** | **65.8%** | **80.0%** |
+| **(Ours)** | **94.5%** | **65.8%** | **80.0%** |
 
 
 
@@ -67,9 +77,11 @@ data directory (`--data-dir`, default: `out`).
 
 **Requirements:** `openai pandas` · `OPENAI_API_KEY` env var
 
-Runs async inference on all four eval splits, then applies the
-`ScoringPipeline` (PU correction → Platt scaling → threshold selection
-on val_gold) and writes scored CSVs, metrics tables, and bootstrap CIs.
+Thin CLI wrapper around `mof_scaleup.score.run_evaluation`.
+The core inference and calibration logic lives in
+`src/mof_scaleup/score/evaluate.py` so it can be reused by the
+`mof-scaleup score` command during finetune iteration without going
+through this script.
 
 ```bash
 python eval/evaluate_finetuned.py \
@@ -91,6 +103,9 @@ python eval/evaluate_finetuned.py \
 - `deploy_metrics_table.csv` — ROC-AUC, AP, Precision@k
 - `*_file_metrics.csv` / `*_file_summary.csv` — paper-level deployment metrics
 - `run_meta.json` — c_hat, threshold, model ID
+
+Once scored CSVs are saved, use the baseline scripts below to compare
+results without re-running inference.
 
 
 
@@ -227,8 +242,10 @@ python eval/run_baselines.py \
 
 ## Shared infrastructure
 
-`evaluate_finetuned.py` and `run_baselines.py` import from `mof_scaleup.score`
-(`AsyncEvalRunner`, `ScoringPipeline`, JSONL helpers).
+`evaluate_finetuned.py` delegates entirely to `mof_scaleup.score.run_evaluation`
+(defined in `src/mof_scaleup/score/evaluate.py`).  `run_baselines.py` imports
+`AsyncEvalRunner`, `ScoringPipeline`, and JSONL helpers from `mof_scaleup.score`.
+
 `run_classical_baselines.py`, `run_dl_baselines.py`, and
 `run_oss_llm_baselines.py` are self-contained and depend only on
 standard scientific Python packages.

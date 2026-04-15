@@ -346,7 +346,7 @@ def _normalize_ml_ratio_text(ratio_value: float) -> str:
 
 def _unit_to_mol_factor(unit: Optional[str]) -> Optional[float]:
     u = _normalize_key(unit or "")
-    if u in {"µmol", "μmol"}:
+    if u in {"umol", "μmol"}:
         u = "umol"
     if u == "mol":
         return 1.0

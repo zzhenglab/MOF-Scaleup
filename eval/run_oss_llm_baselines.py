@@ -5,7 +5,7 @@ Covers locally-deployed open-source models evaluated in the comparison table:
   · LLaMA-3-8B (meta-llama/Meta-Llama-3-8B-Instruct)
 
 Models are evaluated zero-shot (no fine-tuning, no few-shot examples) using
-the same system + user prompt as the fine-tuned ESU-MOF model.
+the same system + user prompt as the fine-tuned model of ESU-MOF .
 Soft probabilities come from the next-token logits over {P, U}.
 
 NOTE on DeepSeek-V3.2:
