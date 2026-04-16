@@ -149,11 +149,20 @@ def build_user_payload(row: pd.Series) -> Dict[str, str]:
 
 
 def build_messages(
-    payload: Dict[str, str], assistant_label: str
+    payload: Dict[str, str],
+    assistant_label: str,
+    system_prompt: Optional[str] = None,
 ) -> List[Dict[str, str]]:
-    """Build the [system, user, assistant] message list for JSONL."""
+    """Build the [system, user, assistant] message list for JSONL.
+
+    Parameters
+    ----------
+    system_prompt:
+        Override the default classification system prompt.  When ``None``
+        (the default), uses ``CLASSIFICATION_SYSTEM_PROMPT``.
+    """
     return [
-        {"role": "system", "content": CLASSIFICATION_SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt or CLASSIFICATION_SYSTEM_PROMPT},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         {"role": "assistant", "content": assistant_label},
     ]

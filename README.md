@@ -68,7 +68,7 @@ pip install openai pandas numpy scikit-learn pydantic openpyxl pypdf
 
 ## Quick Start
 
-Implementation details for developers see [`Development Doc`](src/mof_scaleup/docs/DEVELOPMENT.md).
+Developers can find implementation details in the [Development Documentation](src/mof_scaleup/docs/DEVELOPMENT.md).
 
 ### End-to-end running
 

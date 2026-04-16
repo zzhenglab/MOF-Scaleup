@@ -91,8 +91,16 @@ def prepare_dataset(
     test_frac: float = DEFAULT_TEST_FRAC,
     keep_only_status_ok: bool = True,
     drop_if_linker_missing: bool = False,
+    prompt_version: Optional[str] = None,
 ) -> Path:
     """Prepare train/eval JSONL files from the master Excel dataset.
+
+    Parameters
+    ----------
+    prompt_version:
+        Optional version tag (e.g. ``"v1"``) to load the classification
+        system prompt from the versioned registry.  When ``None``, uses
+        the hardcoded default.
 
     Returns the output directory.
     """
@@ -102,6 +110,14 @@ def prepare_dataset(
             f"train_frac + val_frac + test_frac must sum to 1.0 "
             f"(got {train_frac} + {val_frac} + {test_frac} = {total:.6f})"
         )
+
+    # --- resolve optional classification prompt version --------------------
+    cls_prompt: Optional[str] = None
+    if prompt_version is not None:
+        from ..prompts import load_prompt
+        p = load_prompt("classification", version=prompt_version)
+        cls_prompt = p["system_prompt"]
+        print(f"Classification prompt: version {prompt_version}")
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -183,7 +199,7 @@ def prepare_dataset(
             continue
         payload = build_user_payload(row)
         for _ in range(n_rep):
-            repeated.append({"messages": build_messages(payload, row["train_label"])})
+            repeated.append({"messages": build_messages(payload, row["train_label"], system_prompt=cls_prompt)})
 
     rng = np.random.default_rng(seed)
     rng.shuffle(repeated)
@@ -201,7 +217,7 @@ def prepare_dataset(
             "split": row["split"],
             "benchmark": bench,
             "original_label": row["Scale_up Label"],
-            "messages": build_messages(payload, mapped),
+            "messages": build_messages(payload, mapped, system_prompt=cls_prompt),
         }
 
     val_gold = df[(df["split"] == "val") & df["Scale_up Label"].isin(["P_s", "N"])]
