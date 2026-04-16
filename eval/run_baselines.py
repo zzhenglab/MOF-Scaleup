@@ -154,10 +154,7 @@ def run_baselines(
         deepseek_api_base: base URL for DeepSeek API (default: api.deepseek.com/v1).
     """
     import os
-    openai_client   = AsyncOpenAI()
     _ds_key = deepseek_api_key or os.environ.get("DEEPSEEK_API_KEY", "")
-    deepseek_client = AsyncOpenAI(api_key=_ds_key, base_url=deepseek_api_base) \
-                      if _ds_key else None
 
     models = baseline_models or DEFAULT_BASELINE_MODELS
     base = Path(data_dir) if data_dir else _DEFAULT_DATA_DIR
@@ -168,52 +165,69 @@ def run_baselines(
     eval_dir.mkdir(parents=True, exist_ok=True)
     table_dir.mkdir(parents=True, exist_ok=True)
 
-    gold_rows: List[Dict[str, Any]] = []
-    deploy_rows: List[Dict[str, Any]] = []
+    # Validate DeepSeek key upfront before entering the event loop.
+    for model_name in models.values():
+        if _is_deepseek(model_name) and not _ds_key:
+            raise ValueError(
+                f"Model '{model_name}' requires a DeepSeek API key. "
+                "Pass --deepseek-api-key or set DEEPSEEK_API_KEY."
+            )
 
-    for model_label, model_name in models.items():
-        model_dir = eval_dir / norm_model_path(model_label)
-        model_dir.mkdir(parents=True, exist_ok=True)
+    async def _run_all() -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        """Run inference for every model inside a single event loop.
 
-        # -- Choose API client (OpenAI vs DeepSeek) --------------------------
-        if _is_deepseek(model_name):
-            if deepseek_client is None:
-                raise ValueError(
-                    f"Model '{model_name}' requires a DeepSeek API key. "
-                    "Pass --deepseek-api-key or set DEEPSEEK_API_KEY."
+        Clients are created and closed here so their httpx connection pools
+        are always torn down while the loop is still running — avoiding the
+        ``RuntimeError: Event loop is closed`` that occurs on Windows when a
+        client outlives the ``asyncio.run()`` that created it.
+        """
+        gold_rows: List[Dict[str, Any]] = []
+        deploy_rows: List[Dict[str, Any]] = []
+
+        for model_label, model_name in models.items():
+            model_dir = eval_dir / norm_model_path(model_label)
+            model_dir.mkdir(parents=True, exist_ok=True)
+
+            # Build a client whose lifetime is scoped to this iteration.
+            if _is_deepseek(model_name):
+                aclient = AsyncOpenAI(api_key=_ds_key, base_url=deepseek_api_base)
+            else:
+                aclient = AsyncOpenAI()
+
+            try:
+                frames = await _run_model_inference(aclient, model_name, base, model_dir)
+            finally:
+                await aclient.close()
+
+            # -- ScoringPipeline fitted per model on its own val_gold --------
+            pipe = ScoringPipeline(use_platt=use_platt, bootstrap_n=bootstrap_n)
+            pipe.fit(frames["val_gold"])
+            print(f"\n[{model_label}] c_hat = {pipe.c_hat:.6f}  threshold = {pipe.threshold:.4f}")
+
+            # -- Score all splits --------------------------------------------
+            for split_name in frames:
+                frames[split_name] = pipe.transform(frames[split_name])
+                frames[split_name].to_csv(
+                    model_dir / f"{split_name}_scored.csv", index=False, encoding="utf-8-sig"
                 )
-            aclient = deepseek_client
-        else:
-            aclient = openai_client
 
-        # -- Inference -------------------------------------------------------
-        frames = asyncio.run(_run_model_inference(aclient, model_name, base, model_dir))
+            # -- File-level deployment metrics --------------------------------
+            for split_name in ("val_deploy", "test_deploy"):
+                file_df = pipe.deploy_file_metrics(frames[split_name])
+                file_df.to_csv(
+                    model_dir / f"{split_name}_file_metrics.csv", index=False, encoding="utf-8-sig"
+                )
+                summary = summarize_file_level(file_df, split_name)
+                summary.to_csv(
+                    model_dir / f"{split_name}_file_summary.csv", index=False, encoding="utf-8-sig"
+                )
 
-        # -- ScoringPipeline fitted per model on its own val_gold ------------
-        pipe = ScoringPipeline(use_platt=use_platt, bootstrap_n=bootstrap_n)
-        pipe.fit(frames["val_gold"])
-        print(f"\n[{model_label}] c_hat = {pipe.c_hat:.6f}  threshold = {pipe.threshold:.4f}")
+            gold_rows.append({"model": model_label, **pipe.gold_metrics(frames["test_gold"])})
+            deploy_rows.append({"model": model_label, **pipe.deploy_metrics(frames["test_deploy"])})
 
-        # -- Score all splits ------------------------------------------------
-        for split_name in frames:
-            frames[split_name] = pipe.transform(frames[split_name])
-            frames[split_name].to_csv(
-                model_dir / f"{split_name}_scored.csv", index=False, encoding="utf-8-sig"
-            )
+        return gold_rows, deploy_rows
 
-        # -- File-level deployment metrics -----------------------------------
-        for split_name in ("val_deploy", "test_deploy"):
-            file_df = pipe.deploy_file_metrics(frames[split_name])
-            file_df.to_csv(
-                model_dir / f"{split_name}_file_metrics.csv", index=False, encoding="utf-8-sig"
-            )
-            summary = summarize_file_level(file_df, split_name)
-            summary.to_csv(
-                model_dir / f"{split_name}_file_summary.csv", index=False, encoding="utf-8-sig"
-            )
-
-        gold_rows.append({"model": model_label, **pipe.gold_metrics(frames["test_gold"])})
-        deploy_rows.append({"model": model_label, **pipe.deploy_metrics(frames["test_deploy"])})
+    gold_rows, deploy_rows = asyncio.run(_run_all())
 
     # -- Comparison tables ---------------------------------------------------
     pd.DataFrame(gold_rows).to_csv(
