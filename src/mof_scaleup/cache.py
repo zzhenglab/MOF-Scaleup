@@ -42,6 +42,22 @@ def content_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def file_content_hash(main_pdf: str, si_pdf: str = "") -> str:
+    """Return a hex SHA-256 digest of the raw bytes of *main_pdf* and *si_pdf*.
+
+    Hashing raw bytes is cheaper than parsing PDF text (no pypdf overhead).
+    Each file's contribution is length-prefixed (8-byte big-endian) before its
+    bytes so the boundary between files is unambiguous: ``(main=b'ab', si=b'')``
+    and ``(main=b'a', si=b'b')`` cannot produce the same digest.
+    """
+    h = hashlib.sha256()
+    for path in (main_pdf, si_pdf):
+        data = Path(path).read_bytes() if path else b""
+        h.update(len(data).to_bytes(8, "big"))
+        h.update(data)
+    return h.hexdigest()
+
+
 def _safe_filename(name: str) -> str:
     """Sanitize *name* for use as a filename component."""
     return re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:120]
@@ -86,14 +102,33 @@ class ExtractionCache:
             json.dump(self._index, f, ensure_ascii=False, indent=2)
 
     @staticmethod
-    def _make_key(file_id: str, chash: str) -> str:
-        return f"{file_id}::{chash}"
+    def _make_key(
+        file_id: str,
+        chash: str,
+        *,
+        model: str = "",
+        provider: str = "",
+        prompt_version: str = "",
+    ) -> str:
+        """Build a cache key that includes experiment context.
+
+        Incorporating *model*, *provider*, and *prompt_version* prevents
+        entries from different experimental configurations (different prompts,
+        different models) from silently reusing each other's cached outputs.
+        """
+        return f"{provider}:{model}:{prompt_version}:{file_id}::{chash}"
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
     def get(
-        self, file_id: str, chash: str
+        self,
+        file_id: str,
+        chash: str,
+        *,
+        model: str = "",
+        provider: str = "",
+        prompt_version: str = "",
     ) -> Optional[Tuple[str, Dict[str, Any]]]:
         """Look up a cached extraction result.
 
@@ -101,7 +136,9 @@ class ExtractionCache:
         The caller should pass ``parsed_dict`` to
         ``ArticleExtraction.model_validate()`` to get a Pydantic object.
         """
-        key = self._make_key(file_id, chash)
+        key = self._make_key(
+            file_id, chash, model=model, provider=provider, prompt_version=prompt_version
+        )
         with self._lock:
             entry_meta = self._index.get(key)
         if entry_meta is None:
@@ -120,7 +157,10 @@ class ExtractionCache:
                 data = json.load(f)
             return data["raw_output"], data["parsed"]
         except (json.JSONDecodeError, KeyError, OSError) as e:
-            logger.warning("Cache entry unreadable for %s: %s", file_id, e)
+            logger.warning("Cache entry unreadable for %s: %s — removing", file_id, e)
+            with self._lock:
+                self._index.pop(key, None)
+                self._save_index()
             return None
 
     def put(
@@ -132,10 +172,19 @@ class ExtractionCache:
         *,
         model: str = "",
         provider: str = "",
+        prompt_version: str = "",
     ) -> None:
         """Store an extraction result in the cache."""
-        key = self._make_key(file_id, chash)
-        filename = f"{_safe_filename(file_id)}_{chash[:16]}.json"
+        key = self._make_key(
+            file_id, chash, model=model, provider=provider, prompt_version=prompt_version
+        )
+        # Include a short digest of the config context so that different
+        # (provider, model, prompt_version) combinations write to distinct
+        # files and can never overwrite each other's cached payloads.
+        config_tag = hashlib.sha256(
+            f"{provider}:{model}:{prompt_version}".encode()
+        ).hexdigest()[:8]
+        filename = f"{_safe_filename(file_id)}_{chash[:16]}_{config_tag}.json"
 
         entry = {
             "file_id": file_id,
@@ -155,15 +204,26 @@ class ExtractionCache:
                 "file": filename,
                 "model": model,
                 "provider": provider,
+                "prompt_version": prompt_version,
                 "timestamp": entry["timestamp"],
             }
             self._save_index()
 
         logger.debug("Cached extraction for %s (%s)", file_id, chash[:12])
 
-    def has(self, file_id: str, chash: str) -> bool:
+    def has(
+        self,
+        file_id: str,
+        chash: str,
+        *,
+        model: str = "",
+        provider: str = "",
+        prompt_version: str = "",
+    ) -> bool:
         """Check whether a cache entry exists (without loading it)."""
-        key = self._make_key(file_id, chash)
+        key = self._make_key(
+            file_id, chash, model=model, provider=provider, prompt_version=prompt_version
+        )
         with self._lock:
             return key in self._index
 

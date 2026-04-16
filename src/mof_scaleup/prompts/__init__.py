@@ -51,7 +51,16 @@ def list_versions(name: str) -> List[str]:
         stem = p.stem  # e.g. "extraction_v1"
         tag = stem[len(name) + 1 :]  # e.g. "v1"
         versions.append(tag)
-    versions.sort(key=lambda v: int(v.lstrip("v")) if v.lstrip("v").isdigit() else v)
+    # Always return a uniform (is_numeric: int, numeric_value: int, raw_tag: str)
+    # tuple so numeric tags (v1, v2) sort before non-numeric ones without
+    # raising TypeError when both kinds coexist.
+    def _sort_key(v: str) -> tuple:
+        tail = v.lstrip("v")
+        if tail.isdigit():
+            return (0, int(tail), v)
+        return (1, 0, v)
+
+    versions.sort(key=_sort_key)
     return versions
 
 

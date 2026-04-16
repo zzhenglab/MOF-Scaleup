@@ -44,7 +44,7 @@ from .pdf import (
     read_pdf_text,
     sanitize_for_path,
 )
-from ..cache import ExtractionCache, content_hash
+from ..cache import ExtractionCache, content_hash, file_content_hash
 
 logger = logging.getLogger(__name__)
 
@@ -614,6 +614,7 @@ def _process_item(
     system_prompt: Optional[str] = None,
     user_template: Optional[str] = None,
     cache: Optional[ExtractionCache] = None,
+    prompt_version: Optional[str] = None,
 ) -> Dict[str, Any]:
     file_id = item["file_id"]
     main_pdf = item["main_pdf"]
@@ -621,44 +622,71 @@ def _process_item(
     row_t0 = time.perf_counter()
     logger.info("START [%s] on %s", file_id, threading.current_thread().name)
 
-    # --- cache lookup (content-hash based) --------------------------------
-    if cache is not None:
-        main_text = read_pdf_text(main_pdf)
-        si_text = read_pdf_text(si_pdf) if si_pdf else ""
-        chash = content_hash(main_text + si_text)
-        hit = cache.get(file_id, chash)
-        if hit is not None:
-            raw_output, parsed_dict = hit
-            parsed = ArticleExtraction.model_validate(parsed_dict)
-            parsed = canonicalize_parsed(parsed)
-            paths = save_json_payloads(file_id, raw_output, parsed, json_out_dir)
-            rows = flatten_rows(
-                file_id, main_pdf, si_pdf, parsed,
-                paths["parsed_path"], paths["raw_path"],
-            )
-            synth_count = len(parsed.syntheses or [])
-            logger.info("CACHE HIT [%s] (%s)", file_id, chash[:12])
-            return {
-                "file_id": file_id,
-                "rows": rows,
-                "synth_count": synth_count,
-                "status": "ok (cached)" if synth_count > 0 else "no_records (cached)",
-                "error": "",
-                "elapsed": time.perf_counter() - row_t0,
-            }
-    else:
-        chash = None
-
-    # --- LLM extraction ----------------------------------------------------
-    agent = ExtractionAgent(
-        _make_client(provider),
-        model=model,
-        max_retries=2,
-        provider=provider,
-        system_prompt=system_prompt,
-        user_template=user_template,
+    # Resolve the concrete model name now, before any cache interaction.
+    # ExtractionAgent resolves None to the provider default internally, so
+    # keying on `model or ""` would make explicit `--model gpt-5.4` and
+    # omitted `--model` miss each other's cache entries, and would also let
+    # stale entries be reused if the default model changes.
+    effective_model = model or (
+        DEFAULT_ANTHROPIC_MODEL if provider == "anthropic" else DEFAULT_OPENAI_MODEL
     )
+
+    # Derive a stable prompt identifier from the actual prompt text rather
+    # than from the CLI flag value.  When --prompt-version is omitted the flag
+    # is "" but the built-in prompts can still change; a content hash of the
+    # effective text ensures any such edit invalidates cached outputs.
+    effective_prompt_key = content_hash(
+        (system_prompt or "") + (user_template or "")
+    )[:16]
+
     try:
+        # --- cache lookup (file-content-hash based) ------------------------
+        # file_content_hash hashes raw PDF bytes: cheaper than PDF-text parsing
+        # and free from the string-concatenation collision risk of
+        # content_hash(main_text + si_text).
+        chash: Optional[str] = None
+        if cache is not None:
+            chash = file_content_hash(main_pdf, si_pdf)
+            hit = cache.get(
+                file_id, chash,
+                model=effective_model, provider=provider, prompt_version=effective_prompt_key,
+            )
+            if hit is not None:
+                try:
+                    raw_output, parsed_dict = hit
+                    parsed = ArticleExtraction.model_validate(parsed_dict)
+                    parsed = canonicalize_parsed(parsed)
+                    paths = save_json_payloads(file_id, raw_output, parsed, json_out_dir)
+                    rows = flatten_rows(
+                        file_id, main_pdf, si_pdf, parsed,
+                        paths["parsed_path"], paths["raw_path"],
+                    )
+                    synth_count = len(parsed.syntheses or [])
+                    logger.info("CACHE HIT [%s] (%s)", file_id, chash[:12])
+                    return {
+                        "file_id": file_id,
+                        "rows": rows,
+                        "synth_count": synth_count,
+                        "status": "ok (cached)" if synth_count > 0 else "no_records (cached)",
+                        "error": "",
+                        "elapsed": time.perf_counter() - row_t0,
+                    }
+                except Exception as e:
+                    logger.warning(
+                        "Cache hit for %s failed validation (%s) — recomputing via LLM",
+                        file_id, e,
+                    )
+                    # fall through to LLM extraction
+
+        # --- LLM extraction ------------------------------------------------
+        agent = ExtractionAgent(
+            _make_client(provider),
+            model=effective_model,
+            max_retries=2,
+            provider=provider,
+            system_prompt=system_prompt,
+            user_template=user_template,
+        )
         raw_output, parsed = agent.extract(file_id, main_pdf, si_pdf)
         paths = save_json_payloads(file_id, raw_output, parsed, json_out_dir)
         rows = flatten_rows(
@@ -669,10 +697,13 @@ def _process_item(
 
         # --- cache store ---------------------------------------------------
         if cache is not None and chash is not None:
-            cache.put(
-                file_id, chash, raw_output, parsed.model_dump(),
-                model=model or "", provider=provider,
-            )
+            try:
+                cache.put(
+                    file_id, chash, raw_output, parsed.model_dump(),
+                    model=effective_model, provider=provider, prompt_version=effective_prompt_key,
+                )
+            except Exception as cache_err:
+                logger.warning("Cache write failed for %s (ignored): %s", file_id, cache_err)
 
         return {
             "file_id": file_id,
@@ -761,7 +792,7 @@ def run_extraction(
         futures = [
             ex.submit(
                 _process_item, item, model, json_out_dir, provider,
-                sys_prompt, usr_tmpl, cache,
+                sys_prompt, usr_tmpl, cache, prompt_version,
             )
             for item in pending
         ]
