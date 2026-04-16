@@ -96,6 +96,13 @@ def prepare_dataset(
 
     Returns the output directory.
     """
+    total = train_frac + val_frac + test_frac
+    if abs(total - 1.0) > 1e-6:
+        raise ValueError(
+            f"train_frac + val_frac + test_frac must sum to 1.0 "
+            f"(got {train_frac} + {val_frac} + {test_frac} = {total:.6f})"
+        )
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 

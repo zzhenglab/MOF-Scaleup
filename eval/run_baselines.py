@@ -154,10 +154,7 @@ def run_baselines(
         deepseek_api_base: base URL for DeepSeek API (default: api.deepseek.com/v1).
     """
     import os
-    openai_client   = AsyncOpenAI()
     _ds_key = deepseek_api_key or os.environ.get("DEEPSEEK_API_KEY", "")
-    deepseek_client = AsyncOpenAI(api_key=_ds_key, base_url=deepseek_api_base) \
-                      if _ds_key else None
 
     models = baseline_models or DEFAULT_BASELINE_MODELS
     base = Path(data_dir) if data_dir else _DEFAULT_DATA_DIR
@@ -176,15 +173,17 @@ def run_baselines(
         model_dir.mkdir(parents=True, exist_ok=True)
 
         # -- Choose API client (OpenAI vs DeepSeek) --------------------------
+        # Create a fresh client per asyncio.run() call; reusing an async client
+        # across separate event loops can cause httpx connection-pool issues.
         if _is_deepseek(model_name):
-            if deepseek_client is None:
+            if not _ds_key:
                 raise ValueError(
                     f"Model '{model_name}' requires a DeepSeek API key. "
                     "Pass --deepseek-api-key or set DEEPSEEK_API_KEY."
                 )
-            aclient = deepseek_client
+            aclient = AsyncOpenAI(api_key=_ds_key, base_url=deepseek_api_base)
         else:
-            aclient = openai_client
+            aclient = AsyncOpenAI()
 
         # -- Inference -------------------------------------------------------
         frames = asyncio.run(_run_model_inference(aclient, model_name, base, model_dir))

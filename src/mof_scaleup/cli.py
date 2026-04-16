@@ -151,6 +151,7 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     args = parser.parse_args(argv)
+    _validate_args(args)
 
     # ================================================================ dispatch
     if args.command == "extract":
@@ -212,12 +213,24 @@ def _do_finetune(args: argparse.Namespace) -> None:
             suffix=args.suffix,
             poll=False,
         )
-        poll_job(job_id)
+        if getattr(args, "no_poll", False):
+            print(f"Job submitted: {job_id}  (--no-poll set; not waiting for completion)")
+        else:
+            poll_job(job_id)
 
 
 def _do_score(args: argparse.Namespace) -> None:
+    import warnings
     from .score import DEFAULT_MODEL_ID, run_evaluation
     model_id = getattr(args, "model_id", None) or DEFAULT_MODEL_ID
+    if not getattr(args, "model_id", None):
+        warnings.warn(
+            f"--model-id not provided; falling back to hardcoded default "
+            f"{DEFAULT_MODEL_ID!r}.  Pass --model-id explicitly to avoid "
+            "silent model drift across experiments.",
+            UserWarning,
+            stacklevel=2,
+        )
     run_evaluation(
         data_dir=getattr(args, "data_dir", None),
         model_id=model_id,
@@ -301,6 +314,43 @@ def _do_run(args: argparse.Namespace) -> None:
     )
 
     print("\n=== Pipeline complete ===")
+
+
+def _validate_args(args: argparse.Namespace) -> None:
+    """Fail fast with a clear message before any stage is entered."""
+    import os
+
+    cmd = args.command
+
+    # -- split fractions (prepare / run) -------------------------------------
+    if cmd in ("prepare", "run"):
+        tf = getattr(args, "train_frac", 0.0)
+        vf = getattr(args, "val_frac",   0.0)
+        xf = getattr(args, "test_frac",  0.0)
+        for flag, frac in (("--train-frac", tf), ("--val-frac", vf), ("--test-frac", xf)):
+            if not (0.0 < frac < 1.0):
+                raise SystemExit(f"error: {flag} must be in (0, 1), got {frac}")
+        if abs(tf + vf + xf - 1.0) > 1e-6:
+            raise SystemExit(
+                f"error: --train-frac + --val-frac + --test-frac must sum to 1.0 "
+                f"(got {tf} + {vf} + {xf} = {tf + vf + xf:.6f})"
+            )
+
+    # -- path existence -------------------------------------------------------
+    if cmd == "prepare" and not os.path.exists(args.data_path):
+        raise SystemExit(f"error: dataset file not found: {args.data_path}")
+
+    if cmd == "finetune" and not getattr(args, "job_id", None):
+        train_file = getattr(args, "train_file", "out/train_pu.jsonl")
+        if not os.path.exists(train_file):
+            raise SystemExit(f"error: training file not found: {train_file}")
+
+    # -- lower bounds ---------------------------------------------------------
+    if cmd in ("score", "run") and args.bootstrap_n < 1:
+        raise SystemExit(f"error: --bootstrap-n must be >= 1, got {args.bootstrap_n}")
+
+    if cmd in ("extract", "run") and args.concurrency < 1:
+        raise SystemExit(f"error: --concurrency must be >= 1, got {args.concurrency}")
 
 
 if __name__ == "__main__":
