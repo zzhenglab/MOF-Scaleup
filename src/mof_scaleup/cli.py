@@ -322,8 +322,9 @@ def _validate_args(args: argparse.Namespace) -> None:
 
     cmd = args.command
 
-    # -- split fractions (prepare / run) -------------------------------------
-    if cmd in ("prepare", "run"):
+    # -- split fractions: only when prepare will actually run ----------------
+    prepare_will_run = cmd == "prepare" or (cmd == "run" and not getattr(args, "skip_prepare", False))
+    if prepare_will_run:
         tf = getattr(args, "train_frac", 0.0)
         vf = getattr(args, "val_frac",   0.0)
         xf = getattr(args, "test_frac",  0.0)
@@ -349,7 +350,9 @@ def _validate_args(args: argparse.Namespace) -> None:
     if cmd in ("score", "run") and args.bootstrap_n < 1:
         raise SystemExit(f"error: --bootstrap-n must be >= 1, got {args.bootstrap_n}")
 
-    if cmd in ("extract", "run") and args.concurrency < 1:
+    # concurrency is only used by the extract stage
+    extract_will_run = cmd == "extract" or (cmd == "run" and not getattr(args, "skip_extract", False))
+    if extract_will_run and args.concurrency < 1:
         raise SystemExit(f"error: --concurrency must be >= 1, got {args.concurrency}")
 
 
