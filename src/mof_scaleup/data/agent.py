@@ -44,11 +44,27 @@ from .pdf import (
     read_pdf_text,
     sanitize_for_path,
 )
+from ..cache import ExtractionCache, content_hash, file_content_hash
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_OPENAI_MODEL = "gpt-5.4"
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-4-5"
+
+
+def _resolve_prompts(
+    prompt_version: Optional[str],
+) -> Tuple[str, str]:
+    """Return (system_prompt, user_template) for the given version.
+
+    If *prompt_version* is ``None``, returns the original hardcoded
+    constants.  Otherwise loads from the versioned prompt registry.
+    """
+    if prompt_version is None:
+        return EXTRACTION_SYSTEM_PROMPT, EXTRACTION_USER_TEMPLATE
+    from ..prompts import load_prompt
+    p = load_prompt("extraction", version=prompt_version)
+    return p["system_prompt"], p["user_template"]
 
 
 # ---------------------------------------------------------------------------
@@ -117,6 +133,8 @@ class ExtractionAgent:
         model: Optional[str] = None,
         max_retries: int = 2,
         provider: str = "openai",
+        system_prompt: Optional[str] = None,
+        user_template: Optional[str] = None,
     ) -> None:
         if provider not in ("anthropic", "openai"):
             raise ValueError(f"provider must be 'anthropic' or 'openai', got {provider!r}")
@@ -126,6 +144,8 @@ class ExtractionAgent:
             DEFAULT_ANTHROPIC_MODEL if provider == "anthropic" else DEFAULT_OPENAI_MODEL
         )
         self.max_retries = max_retries
+        self.system_prompt = system_prompt or EXTRACTION_SYSTEM_PROMPT
+        self.user_template = user_template or EXTRACTION_USER_TEMPLATE
 
     def extract(
         self,
@@ -151,7 +171,7 @@ class ExtractionAgent:
         si_text = read_pdf_text(si_pdf) if si_pdf else ""
         main_text = keyword_focused_truncate(main_text, MAX_ARTICLE_CHARS)
         si_text = keyword_focused_truncate(si_text, MAX_SI_CHARS)
-        user_msg = EXTRACTION_USER_TEMPLATE.format(
+        user_msg = self.user_template.format(
             file_id=file_id, article_text=main_text, si_text=si_text,
         )
 
@@ -164,7 +184,7 @@ class ExtractionAgent:
                 resp = self.client.messages.create(
                     model=self.model,
                     max_tokens=8096,
-                    system=EXTRACTION_SYSTEM_PROMPT,
+                    system=self.system_prompt,
                     messages=messages,
                 )
                 raw_text = resp.content[0].text.strip()
@@ -201,12 +221,12 @@ class ExtractionAgent:
         si_text = read_pdf_text(si_pdf) if si_pdf else ""
         main_text = keyword_focused_truncate(main_text, MAX_ARTICLE_CHARS)
         si_text = keyword_focused_truncate(si_text, MAX_SI_CHARS)
-        user_msg = EXTRACTION_USER_TEMPLATE.format(
+        user_msg = self.user_template.format(
             file_id=file_id, article_text=main_text, si_text=si_text,
         )
 
         conversation: List[Dict[str, str]] = [
-            {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
+            {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": user_msg},
         ]
 
@@ -587,15 +607,86 @@ def _make_client(provider: str) -> Any:
 
 
 def _process_item(
-    item: Dict[str, str], model: Optional[str], json_out_dir: str, provider: str
+    item: Dict[str, str],
+    model: Optional[str],
+    json_out_dir: str,
+    provider: str,
+    system_prompt: Optional[str] = None,
+    user_template: Optional[str] = None,
+    cache: Optional[ExtractionCache] = None,
+    prompt_version: Optional[str] = None,
 ) -> Dict[str, Any]:
     file_id = item["file_id"]
     main_pdf = item["main_pdf"]
     si_pdf = item["si_pdf"]
     row_t0 = time.perf_counter()
     logger.info("START [%s] on %s", file_id, threading.current_thread().name)
-    agent = ExtractionAgent(_make_client(provider), model=model, max_retries=2, provider=provider)
+
+    # Resolve the concrete model name now, before any cache interaction.
+    # ExtractionAgent resolves None to the provider default internally, so
+    # keying on `model or ""` would make explicit `--model gpt-5.4` and
+    # omitted `--model` miss each other's cache entries, and would also let
+    # stale entries be reused if the default model changes.
+    effective_model = model or (
+        DEFAULT_ANTHROPIC_MODEL if provider == "anthropic" else DEFAULT_OPENAI_MODEL
+    )
+
+    # Derive a stable prompt identifier from the actual prompt text rather
+    # than from the CLI flag value.  When --prompt-version is omitted the flag
+    # is "" but the built-in prompts can still change; a content hash of the
+    # effective text ensures any such edit invalidates cached outputs.
+    effective_prompt_key = content_hash(
+        (system_prompt or "") + (user_template or "")
+    )[:16]
+
     try:
+        # --- cache lookup (file-content-hash based) ------------------------
+        # file_content_hash hashes raw PDF bytes: cheaper than PDF-text parsing
+        # and free from the string-concatenation collision risk of
+        # content_hash(main_text + si_text).
+        chash: Optional[str] = None
+        if cache is not None:
+            chash = file_content_hash(main_pdf, si_pdf)
+            hit = cache.get(
+                file_id, chash,
+                model=effective_model, provider=provider, prompt_version=effective_prompt_key,
+            )
+            if hit is not None:
+                try:
+                    raw_output, parsed_dict = hit
+                    parsed = ArticleExtraction.model_validate(parsed_dict)
+                    parsed = canonicalize_parsed(parsed)
+                    paths = save_json_payloads(file_id, raw_output, parsed, json_out_dir)
+                    rows = flatten_rows(
+                        file_id, main_pdf, si_pdf, parsed,
+                        paths["parsed_path"], paths["raw_path"],
+                    )
+                    synth_count = len(parsed.syntheses or [])
+                    logger.info("CACHE HIT [%s] (%s)", file_id, chash[:12])
+                    return {
+                        "file_id": file_id,
+                        "rows": rows,
+                        "synth_count": synth_count,
+                        "status": "ok (cached)" if synth_count > 0 else "no_records (cached)",
+                        "error": "",
+                        "elapsed": time.perf_counter() - row_t0,
+                    }
+                except Exception as e:
+                    logger.warning(
+                        "Cache hit for %s failed validation (%s) — recomputing via LLM",
+                        file_id, e,
+                    )
+                    # fall through to LLM extraction
+
+        # --- LLM extraction ------------------------------------------------
+        agent = ExtractionAgent(
+            _make_client(provider),
+            model=effective_model,
+            max_retries=2,
+            provider=provider,
+            system_prompt=system_prompt,
+            user_template=user_template,
+        )
         raw_output, parsed = agent.extract(file_id, main_pdf, si_pdf)
         paths = save_json_payloads(file_id, raw_output, parsed, json_out_dir)
         rows = flatten_rows(
@@ -603,6 +694,17 @@ def _process_item(
             paths["parsed_path"], paths["raw_path"],
         )
         synth_count = len(parsed.syntheses or [])
+
+        # --- cache store ---------------------------------------------------
+        if cache is not None and chash is not None:
+            try:
+                cache.put(
+                    file_id, chash, raw_output, parsed.model_dump(),
+                    model=effective_model, provider=provider, prompt_version=effective_prompt_key,
+                )
+            except Exception as cache_err:
+                logger.warning("Cache write failed for %s (ignored): %s", file_id, cache_err)
+
         return {
             "file_id": file_id,
             "rows": rows,
@@ -635,6 +737,8 @@ def run_extraction(
     json_out_dir: str = "mof_scaleup_json",
     skip_existing: bool = True,
     provider: str = "openai",
+    prompt_version: Optional[str] = None,
+    cache_dir: Optional[str] = None,
 ) -> None:
     """Run the extraction agent over all PDFs in *pdf_dir*.
 
@@ -645,7 +749,23 @@ def run_extraction(
     model:
         Model identifier.  Defaults to ``gpt-5.4`` for OpenAI and
         ``claude-opus-4-5`` for Anthropic when ``None``.
+    prompt_version:
+        Optional version tag (e.g. ``"v1"``) to load prompts from the
+        versioned registry instead of the hardcoded defaults.
+    cache_dir:
+        Optional directory for the JSON-file extraction cache.  When set,
+        results are cached by content hash so that re-running on the same
+        PDF content skips the LLM call.
     """
+    # --- resolve optional prompt version -----------------------------------
+    sys_prompt, usr_tmpl = _resolve_prompts(prompt_version)
+
+    # --- optional extraction cache -----------------------------------------
+    cache: Optional[ExtractionCache] = None
+    if cache_dir is not None:
+        cache = ExtractionCache(cache_dir)
+        print(f"Extraction cache    : {cache_dir} ({cache.size} entries)")
+
     Path(json_out_dir).mkdir(parents=True, exist_ok=True)
     items = group_pdfs(pdf_dir)
     done = (
@@ -655,6 +775,8 @@ def run_extraction(
     n_total = len(pending)
     print(f"Provider            : {provider}")
     print(f"Model               : {model or (DEFAULT_ANTHROPIC_MODEL if provider == 'anthropic' else DEFAULT_OPENAI_MODEL)}")
+    if prompt_version:
+        print(f"Prompt version      : {prompt_version}")
     print(f"Grouped items found : {len(items)}")
     print(f"Already extracted   : {len(items) - n_total}")
     print(f"Total to process    : {n_total}")
@@ -668,7 +790,10 @@ def run_extraction(
 
     with ThreadPoolExecutor(max_workers=concurrency) as ex:
         futures = [
-            ex.submit(_process_item, item, model, json_out_dir, provider)
+            ex.submit(
+                _process_item, item, model, json_out_dir, provider,
+                sys_prompt, usr_tmpl, cache, prompt_version,
+            )
             for item in pending
         ]
         for fut in as_completed(futures):

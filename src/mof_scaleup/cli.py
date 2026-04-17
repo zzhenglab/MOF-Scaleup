@@ -40,6 +40,14 @@ def main(argv: list[str] | None = None) -> None:
     p_ext.add_argument("--concurrency", type=int, default=5)
     p_ext.add_argument("--flush-every", type=int, default=5)
     p_ext.add_argument("--no-skip-existing", action="store_true")
+    p_ext.add_argument(
+        "--prompt-version", default=None,
+        help="Load extraction prompts from versioned registry (e.g. 'v1')",
+    )
+    p_ext.add_argument(
+        "--cache-dir", default=None,
+        help="Directory for JSON-file extraction cache (content-hash based)",
+    )
 
     # ----------------------------------------------------------------- prepare
     p_prep = sub.add_parser(
@@ -55,6 +63,10 @@ def main(argv: list[str] | None = None) -> None:
     p_prep.add_argument("--train-frac", type=float, default=0.70)
     p_prep.add_argument("--val-frac",   type=float, default=0.15)
     p_prep.add_argument("--test-frac",  type=float, default=0.15)
+    p_prep.add_argument(
+        "--prompt-version", default=None,
+        help="Load classification prompt from versioned registry (e.g. 'v1')",
+    )
 
     # ---------------------------------------------------------------- finetune
     p_ft = sub.add_parser(
@@ -115,6 +127,10 @@ def main(argv: list[str] | None = None) -> None:
                        help="LLM model used for extraction")
     p_run.add_argument("--concurrency", type=int, default=5)
     p_run.add_argument("--flush-every", type=int, default=5)
+    p_run.add_argument(
+        "--cache-dir", default=None,
+        help="Directory for JSON-file extraction cache",
+    )
     # -- prepare args
     p_run.add_argument(
         "--data-path", default="synthesis_protocols_dataset.xlsx",
@@ -131,6 +147,11 @@ def main(argv: list[str] | None = None) -> None:
     # -- score args
     p_run.add_argument("--no-platt", action="store_true")
     p_run.add_argument("--bootstrap-n", type=int, default=1000)
+    # -- prompt version (shared across extract + prepare)
+    p_run.add_argument(
+        "--prompt-version", default=None,
+        help="Load prompts from versioned registry (e.g. 'v1')",
+    )
     # -- skip flags
     p_run.add_argument(
         "--skip-extract", action="store_true",
@@ -183,6 +204,8 @@ def _do_extract(args: argparse.Namespace) -> None:
         json_out_dir=args.json_out_dir,
         skip_existing=not args.no_skip_existing,
         provider=args.provider,
+        prompt_version=getattr(args, "prompt_version", None),
+        cache_dir=getattr(args, "cache_dir", None),
     )
 
 
@@ -195,6 +218,7 @@ def _do_prepare(args: argparse.Namespace) -> None:
         train_frac=args.train_frac,
         val_frac=args.val_frac,
         test_frac=args.test_frac,
+        prompt_version=getattr(args, "prompt_version", None),
     )
 
 
@@ -260,6 +284,8 @@ def _do_run(args: argparse.Namespace) -> None:
             json_out_dir=args.json_out_dir,
             skip_existing=True,
             provider=args.provider,
+            prompt_version=getattr(args, "prompt_version", None),
+            cache_dir=getattr(args, "cache_dir", None),
         )
     else:
         print("=== Stage 1 / 4 — Extract  [skipped] ===")
@@ -275,6 +301,7 @@ def _do_run(args: argparse.Namespace) -> None:
             train_frac=args.train_frac,
             val_frac=args.val_frac,
             test_frac=args.test_frac,
+            prompt_version=getattr(args, "prompt_version", None),
         )
     else:
         print("=== Stage 2 / 4 — Prepare  [skipped] ===")

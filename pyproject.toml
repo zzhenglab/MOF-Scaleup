@@ -56,5 +56,8 @@ package-dir = {"mof_scaleup" = "src/mof_scaleup"}
 packages = [
     "mof_scaleup", "mof_scaleup.data",
     "mof_scaleup.curate", "mof_scaleup.train",
-    "mof_scaleup.score", "eval"
+    "mof_scaleup.score", "mof_scaleup.prompts", "eval"
     ]
+
+[tool.setuptools.package-data]
+mof_scaleup = ["prompts/*.json"]
