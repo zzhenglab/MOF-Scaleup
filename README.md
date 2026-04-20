@@ -219,7 +219,17 @@ print(pipe.gold_metrics(test_df))
 
 
 
-## License
+## License and Citation
 
 This project is licensed under the MIT License - see [LICENSE](LICENSE) for details.
 
+
+If you use our ESU-MOF dataset or workflow in your research or re-development, please cite:
+
+```bibtex
+@article{esumof2026,
+  title={Predicting Scale-Up of Metal-Organic Framework Syntheses},
+  journal={arXiv},
+  year={2026}
+}
+```

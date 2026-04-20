@@ -1,6 +1,8 @@
-"""Predicting Synthesis Scalability of Metal-Organic Frameworks."""
+"""
+Predicting Synthesis Scalability of Metal-Organic Frameworks.
+"""
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 
 from .data import ExtractionAgent, run_extraction
 from .curate import prepare_dataset

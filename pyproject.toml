@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mof-scaleup"
-version = "0.1.0"
+version = "1.0.0"
 description = ""
 readme = "README.md"
-license = {text = ""}
+license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [
     {name = "zzhenglab"},
