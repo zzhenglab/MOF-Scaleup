@@ -4,13 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mof-scaleup"
-version = "0.1.0"
-description = ""
+version = "1.0.0"
+description = """
+a literature-mined dataset and LLM agentic workflow
+that helps predicting a MOF synthesis protocol potential
+for gram-scale or larger industrial production
+"""
 readme = "README.md"
-license = {text = ""}
+license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [
-    {name = "zzhenglab"},
+    { name = "zzhenglab", email = "z.z@wustl.edu" }
 ]
 keywords = [
     "MOF", "metal-organic framework", 

@@ -1,4 +1,4 @@
-Predicting Synthesis Scalability of Metal-Organic Frameworks
+Predicting Scale-Up of Metal-Organic Framework Syntheses with Large Language Models
 ============================================================================
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -7,7 +7,7 @@ Predicting Synthesis Scalability of Metal-Organic Frameworks
 ![Last Commit](https://img.shields.io/github/last-commit/zzhenglab/MOF-Scaleup?color=green)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/zzhenglab/MOF-Scaleup/pulls/)
 
-This repository accompanies our paper on *predicting the synthesis scalability of metal-organic frameworks (MOFs)*. 
+This repository accompanies our paper on *Predicting Scale-Up of Metal-Organic Framework Syntheses with Large Language Models*. 
 We release the **ESU-MOF dataset**, a literature-mined collection of 3,568 MOF synthesis protocols with scale-up labels,
 along with the LLM agentic workflow used to build it and post-train the domain-specific predictive model.
 
@@ -219,7 +219,18 @@ print(pipe.gold_metrics(test_df))
 
 
 
-## License
+## License and Citation
 
 This project is licensed under the MIT License - see [LICENSE](LICENSE) for details.
 
+
+If you use our ESU-MOF dataset or workflow in your research or re-development, please cite:
+
+```bibtex
+@article{esumof2026,
+  title={Predicting Scale-Up of Metal-Organic Framework Syntheses with Large Language Models},
+  journal={arXiv},
+  doi={https://doi.org/10.48550/arXiv.2604.20899},
+  year={2026}
+}
+```
