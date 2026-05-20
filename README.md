@@ -8,14 +8,14 @@ Predicting Scale-Up of Metal-Organic Framework Syntheses with Large Language Mod
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/zzhenglab/MOF-Scaleup/pulls/)
 
 This repository accompanies our paper on *Predicting Scale-Up of Metal-Organic Framework Syntheses with Large Language Models*. 
-We release the **ESU-MOF dataset**, a literature-mined collection of 3,568 MOF synthesis protocols with scale-up labels,
+We release the **ScaleMOF dataset**, a literature-mined collection of 3,568 MOF synthesis protocols with scale-up labels,
 along with the LLM agentic workflow used to build it and post-train the domain-specific predictive model.
 
 
 
 ## Ready-to-Use Dataset
 
-The **Experimental Scale-Up (ESU-MOF)** dataset contains 3,568 synthesis protocols mined from MOF literature (Web of Science, 1995–2026). 
+The Experimental **Scale-Up MOF (ScaleMOF)** dataset contains 3,568 synthesis protocols mined from MOF literature (Web of Science, 1995–2026). 
 Protocols were extracted from two literature pools, 
 a scale-up pool (P) and a general synthesis pool (U),
 and organized into four label classes:
@@ -107,7 +107,7 @@ mof-scaleup extract path/to/paper/samples/ \
 A small sample of P-labeled papers is provided in `P_paper_set_sample/` for testing.
 On schema validation failure the agent appends the error to the conversation and retries (self-correction).
 
-> To reproduce paper results, check directly the provided ESU-MOF dataset at `synthesis_protocols_dataset.xlsx` — skip Stage 1 .
+> To reproduce paper results, check directly the provided ScaleMOF dataset at `synthesis_protocols_dataset.xlsx` — skip Stage 1 .
 
 
 
@@ -224,10 +224,10 @@ print(pipe.gold_metrics(test_df))
 This project is licensed under the MIT License - see [LICENSE](LICENSE) for details.
 
 
-If you use our ESU-MOF dataset or workflow in your research or re-development, please cite:
+If you use our ScaleMOF dataset or workflow in your research or re-development, please cite:
 
 ```bibtex
-@article{esumof2026,
+@article{ScaleMOF2026,
   title={Predicting Scale-Up of Metal-Organic Framework Syntheses with Large Language Models},
   journal={arXiv},
   doi={https://doi.org/10.48550/arXiv.2604.20899},

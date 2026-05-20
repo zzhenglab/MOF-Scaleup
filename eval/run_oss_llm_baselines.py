@@ -1,11 +1,11 @@
-"""Open-source LLM zero-shot baselines for ESU-MOF scalability prediction.
+"""Open-source LLM zero-shot baselines for ScaleMOF scalability prediction.
 
 Covers locally-deployed open-source models evaluated in the comparison table:
 
   · LLaMA-3-8B (meta-llama/Meta-Llama-3-8B-Instruct)
 
 Models are evaluated zero-shot (no fine-tuning, no few-shot examples) using
-the same system + user prompt as the fine-tuned model of ESU-MOF .
+the same system + user prompt as the fine-tuned model of ScaleMOF .
 Soft probabilities come from the next-token logits over {P, U}.
 
 NOTE on DeepSeek-V3.2:

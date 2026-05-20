@@ -1,5 +1,5 @@
 """
-Classical baselines for ESU-MOF scalability prediction.
+Classical baselines for ScaleMOF scalability prediction.
 
 Covers all non-neural baselines in the comparison table:
 

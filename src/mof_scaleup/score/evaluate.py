@@ -1,4 +1,4 @@
-"""End-to-end evaluation of the fine-tuned GPT-4.1 model on the ESU-MOF dataset.
+"""End-to-end evaluation of the fine-tuned GPT-4.1 model on the ScaleMOF dataset.
 
 Called during finetune iteration via ``mof-scaleup score`` or the Python API::
 

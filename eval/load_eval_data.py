@@ -1,7 +1,7 @@
 """Benchmark dataset configuration for apple-to-apple baseline comparison.
 
 This module pins the exact data splits and label mappings used to produce
-every number in Table 1 of the ESU-MOF paper.
+every number in Table 1 of the ScaleMOF paper.
 
 All baselines — statistical, rule-based, supervised ML, deep learning, and
 zero-shot LLMs — are evaluated on the **identical** held-out test sets:

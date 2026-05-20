@@ -1,4 +1,4 @@
-"""Bench entry point for the fine-tuned GPT-4.1 model on the ESU-MOF dataset.
+"""Bench entry point for the fine-tuned GPT-4.1 model on the ScaleMOF dataset.
 
 Runs inference on all four eval splits, applies the ScoringPipeline
 (PU correction + Platt scaling + threshold selection on val_gold), and
