@@ -1,0 +1,4 @@
+model,ROC-AUC,AP,P@10
+LR (embedding),93.5,67.3,60.0
+RF (embedding),97.5,84.1,90.0
+GB (embedding),97.3,79.9,70.0

@@ -1,5 +1,17 @@
-# Ignore everything in this directory
+# Ignore all generated outputs by default (keep repo lightweight)
 *
 
-# Except this file
+# Keep this file itself
 !.gitignore
+
+# ── Core dataset & split files ───────────────────────────────────────────────
+!*.jsonl
+!*.xlsx
+!*.csv
+
+# ── Key result files ─────────────────────────────────────────────────────────
+# all_models_with_ci.csv is already un-ignored above via !*.csv
+
+# ── Embedding results (keep metrics, exclude heavy cache) ────────────────────
+!embedding_results/
+embedding_results/embeddings_cache.npz

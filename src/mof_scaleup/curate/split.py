@@ -154,14 +154,30 @@ def prepare_dataset(
         lambda r: json.dumps(build_user_payload(r), ensure_ascii=False), axis=1
     )
 
-    # Group summary & split
+    # ---------------------------------------------------------------------------
+    # Separate N before paper-group split.
+    #
+    # Rationale: N (expert-curated negatives) is withheld from training by the
+    # PU framework regardless of which paper group it lands in.  Including N in
+    # the paper-group 70/15/15 split causes ~70 % of N examples to fall in the
+    # train group where they are silently discarded — never used for training,
+    # never used for evaluation.  To avoid wasting these labels, N is split
+    # independently (50 / 50 val / test) so all 161 negative examples contribute
+    # to the gold benchmarks.
+    # ---------------------------------------------------------------------------
+    df_n    = df[df["Scale_up Label"] == "N"].copy()
+    df_main = df[df["Scale_up Label"] != "N"].copy()
+    print(f"Separating N before paper-group split: {len(df_n):,} N rows held out")
+
+    # Group summary & split (P_s / P_a / U only)
     group_summary = (
-        df.groupby("group_id", as_index=False)
+        df_main.groupby("group_id", as_index=False)
         .apply(
             lambda g: pd.Series({
                 "dominant_label": g["Scale_up Label"].value_counts().idxmax(),
                 "n_rows": len(g),
-            })
+            }),
+            include_groups=False,
         )
         .reset_index(drop=True)
     )
@@ -176,7 +192,24 @@ def prepare_dataset(
             return "val"
         return "test"
 
-    df["split"] = df["group_id"].apply(assign_split)
+    df_main["split"] = df_main["group_id"].apply(assign_split)
+
+    # Split N independently 50 / 50 into val_gold and test_gold.
+    # Use a deterministic shuffle derived from the same seed so results are
+    # reproducible without affecting the paper-group RNG stream.
+    rng_n = np.random.default_rng(seed + 1)
+    n_idx = rng_n.permutation(len(df_n))
+    half  = len(df_n) // 2
+    df_n = df_n.reset_index(drop=True)
+    df_n.loc[n_idx[:half],  "split"] = "val"
+    df_n.loc[n_idx[half:],  "split"] = "test"
+    print(
+        f"N split independently: val={int((df_n['split']=='val').sum())}, "
+        f"test={int((df_n['split']=='test').sum())}"
+    )
+
+    # Merge back
+    df = pd.concat([df_main, df_n], ignore_index=True)
 
     print("\nLabel counts by split:")
     print(

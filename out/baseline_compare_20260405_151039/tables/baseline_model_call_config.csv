@@ -1,3 +1,0 @@
-﻿model_name,uses_reasoning_effort,reasoning_effort,uses_temperature,uses_top_p,uses_logprobs,uses_top_logprobs,uses_max_tokens,uses_max_completion_tokens,max_completion_tokens
-gpt-5.1,True,none,True,True,True,True,False,True,64
-gpt-4.1,False,,True,True,True,True,False,True,2

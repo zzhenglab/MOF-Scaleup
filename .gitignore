@@ -1,4 +1,4 @@
-# Python
+# ── Python ───────────────────────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *$py.class
@@ -7,27 +7,59 @@ dist/
 build/
 *.egg
 
-# Virtual environments
+# ── Virtual environments ──────────────────────────────────────────────────────
 .venv/
 venv/
 env/
 
-# IDE
+# ── IDE / OS ──────────────────────────────────────────────────────────────────
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS
 .DS_Store
 Thumbs.db
 
-# Jupyter
+# ── Jupyter ───────────────────────────────────────────────────────────────────
 .ipynb_checkpoints/
 notebooks/.ipynb_checkpoints/
 
-# Secrets - NEVER commit API keys
+# ── Secrets — NEVER commit API keys ──────────────────────────────────────────
 .env
+*.key
+secrets.py
+
+# ── Large model output directories (not needed for downstream reproduction) ───
+# Evaluation CSVs from each scoring run (can be regenerated from JSONL splits)
+out/eval_outputs/
+out/eval_outputs_*/
+out/eval_tables_*/
+out/baseline_compare_*/
+out/plots/
+out/backup_original_split/
+out/revised_baselines/preds/
+
+# Embedding cache (21 MB; regenerate with run_embedding_baselines.py + API key)
+out/embedding_results/embeddings_cache.npz
+
+# ── FILES TO KEEP IN GIT (override above patterns) ────────────────────────────
+# JSONL evaluation splits — required for reproducing all downstream results
+!out/train_pu.jsonl
+!out/val_gold_pn.jsonl
+!out/test_gold_pn.jsonl
+!out/val_deploy_pu.jsonl
+!out/test_deploy_pu.jsonl
+
+# Excel dataset and split summary — starting point for all downstream work
+!out/prepared_protocols_with_split.xlsx
+
+# Final aggregated metrics with CI (single summary file, small)
+!out/all_models_with_ci.csv
+
+# Embedding ML aggregate metrics (no raw embeddings)
+!out/embedding_results/embedding_gold_metrics.csv
+!out/embedding_results/embedding_deploy_metrics.csv
+
 *.env
 credentials.json
 

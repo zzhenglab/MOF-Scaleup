@@ -7,47 +7,183 @@ Predicting Scale-Up of Metal-Organic Framework Syntheses with Large Language Mod
 ![Last Commit](https://img.shields.io/github/last-commit/zzhenglab/MOF-Scaleup?color=green)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/zzhenglab/MOF-Scaleup/pulls/)
 
-This repository accompanies our paper on *Predicting Scale-Up of Metal-Organic Framework Syntheses with Large Language Models*. 
-We release the **ScaleMOF dataset**, a literature-mined collection of 3,568 MOF synthesis protocols with scale-up labels,
-along with the LLM agentic workflow used to build it and post-train the domain-specific predictive model.
+This repository accompanies our paper *Predicting Scale-Up of Metal-Organic Framework Syntheses with Large Language Models*.
+We release the **ScaleMOF dataset** (3,568 MOF synthesis protocols with scale-up labels), the LLM agentic
+extraction workflow, and a positive-unlabeled (PU) learning pipeline that fine-tunes GPT-4.1 to predict
+scale-up plausibility with **93.5% balanced accuracy** on the gold benchmark.
+
+> **Downstream users:** You do **not** need to re-run Stage 1 (PDF extraction).
+> Start directly from [`synthesis_protocols_dataset.xlsx`](synthesis_protocols_dataset.xlsx)
+> and run `mof-scaleup prepare` → `mof-scaleup finetune` → `mof-scaleup score`.
 
 
+---
 
-## Ready-to-Use Dataset
+## ScaleMOF Dataset
 
-The Experimental **Scale-Up MOF (ScaleMOF)** dataset contains 3,568 synthesis protocols mined from MOF literature (Web of Science, 1995–2026). 
-Protocols were extracted from two literature pools, 
-a scale-up pool (P) and a general synthesis pool (U),
-and organized into four label classes:
+The dataset contains **3,568 MOF synthesis protocols** mined from Web of Science (1995–2026),
+organized into four label classes:
 
 | Label | Description | Count | % |
 |-------|-------------|-------|---|
-| **P_s** | Strong positives (explicit scale-up evidence) | 468 | 13.1% |
-| **P_a** | Auxiliary positives (matched by MOF identity) | 255 | 7.1% |
-| **U** | Unlabeled (unknown scalability) | 2,684 | 75.2% |
-| **N** | Negatives (expert-curated unlikely) | 161 | 4.5% |
+| **P_s** | Strong positives — explicit scale-up evidence (gram-scale product mass) | 379 | 10.6% |
+| **P_a** | Auxiliary positives — small-scale preparation of a MOF shown to be scalable elsewhere | 344 | 9.6% |
+| **U** | Unlabeled — unknown scalability | 2,684 | 75.2% |
+| **N** | Negatives — expert-curated protocols unlikely to scale | 161 | 4.5% |
 
-Protocols are split by paper-level group identifiers (70:15:15) to prevent data leakage.
+**Split design** (paper-level 70 / 15 / 15 to prevent data leakage):
 
-See [`synthesis_protocols_dataset.xlsx`](synthesis_protocols_dataset.xlsx) for directly re-use.
+| File | Contents | n |
+|------|----------|---|
+| `out/train_pu.jsonl` | PU training set (P_s + P_a + U; N withheld) | 2,420 |
+| `out/val_gold_pn.jsonl` | Gold validation (P_s vs N) | 118 |
+| `out/test_gold_pn.jsonl` | Gold test (P_s vs N) | 132 |
+| `out/val_deploy_pu.jsonl` | Deployment validation (P_a vs U) | 448 |
+| `out/test_deploy_pu.jsonl` | Deployment test (P_a vs U) | 450 |
 
+> **Note on N allocation (revision update):** N examples are partitioned independently (50/50 into
+> val/test gold) rather than through the paper-group split, ensuring all 161 negative examples
+> contribute to evaluation. See `docs/reproducibility/` for full methodological details.
 
+See [`synthesis_protocols_dataset.xlsx`](synthesis_protocols_dataset.xlsx) for direct re-use.
 
 ---
 
-## Benchmark Baselines and Results
+## LLM Roles in the Pipeline
 
-See [`eval/README.md`](eval/README.md) for full results and evaluation scripts.
+Two distinct LLMs are used at separate stages:
+
+| Stage | Model | Purpose |
+|-------|-------|---------|
+| Stage 1 — Extraction | **GPT-5.4** (`gpt-5.1-preview`) | Extracts structured synthesis protocols from PDFs |
+| Stage 3 — Fine-tuning | **GPT-4.1** (base) | Fine-tuned on `train_pu.jsonl` → ScaleMOF classifier |
+
+All planner-generated resources (PDF focus keywords, solvent aliases, versioned prompts) are
+released in this repository so downstream reproduction does not require re-running Stage 1.
+See [`docs/reproducibility/MODEL_ROLES.md`](docs/reproducibility/MODEL_ROLES.md) for details.
 
 ---
 
+## Benchmark Results
 
+Full results on revised splits (test_gold n = 132, test_deploy n = 450):
+
+### Gold Benchmark — P_s vs N (n = 132)
+
+| Method | Bal. Acc. | 95% CI | F1 | MCC | AUROC |
+|--------|-----------|--------|----|-----|-------|
+| LR (Embedding ML) | 72.3% | [65.1, 79.3] | 62.3% | 54.6% | 87.4% |
+| RF (Embedding ML) | 65.1% | [58.8, 71.8] | 47.1% | 43.8% | 92.6% |
+| BERT (fine-tuned) | 85.3% | [79.0, 90.6] | 81.4% | 68.8% | 95.4% |
+| GPT-4.1 (zero-shot) | 69.2% | [62.1, 77.4] | 58.5% | 44.1% | 78.2% |
+| GPT-5.1 (zero-shot) | 70.4% | [62.4, 78.1] | 62.4% | 42.7% | 78.0% |
+| **(Ours) ScaleMOF** | **93.5%** | **[89.1, 97.6]** | **92.8%** | **88.9%** | **97.7%** |
+
+### Deployment Benchmark — P_a vs U (n = 450)
+
+| Method | ROC-AUC | AP | 95% CI (AP) | P@10 |
+|--------|---------|----|-------------|------|
+| LR (Embedding ML) | 95.0% | 69.9% | [58.8, 83.3] | 60% |
+| RF (Embedding ML) | 97.5% | 84.1% | [74.9, 91.4] | 90% |
+| BERT (fine-tuned) | 94.6% | 75.5% | [64.8, 84.9] | 90% |
+| GPT-4.1 (zero-shot) | 66.3% | 30.6% | [21.4, 40.9] | 80% |
+| GPT-5.1 (zero-shot) | 70.6% | 24.6% | [18.5, 32.0] | 40% |
+| **(Ours) ScaleMOF** | **96.9%** | **84.5%** | **[75.6, 92.9]** | **70%** |
+
+> Bootstrap CI: n = 1,000 resamples of test-set predictions (seed = 7). No model retraining.
+> See [`out/all_models_with_ci.csv`](out/all_models_with_ci.csv) for all 19 baselines.
+> See [`eval/README.md`](eval/README.md) for full evaluation scripts.
+
+---
 
 ## Installation
 
-To re-use our workflow, please first follow the deployment instructions.
+```bash
+pip install -e .
+```
+
+Or install dependencies directly:
 
 ```bash
+pip install openai pandas numpy scikit-learn pydantic openpyxl pypdf
+```
+
+**Requirements:** Python ≥ 3.10 · `OPENAI_API_KEY` environment variable
+
+---
+
+## Quick Start (Downstream Reproduction — No API needed for Stage 1)
+
+```bash
+# Stage 2: Generate JSONL splits from the released dataset
+mof-scaleup prepare --data-path synthesis_protocols_dataset.xlsx --out-dir out
+
+# Stage 3: Fine-tune (requires OPENAI_API_KEY)
+mof-scaleup finetune --train-file out/train_pu.jsonl
+
+# Stage 4: Score and evaluate (use released model ID or your own)
+mof-scaleup score \
+    --model-id ft:gpt-4.1-2025-04-14:deep-synthesis-lab:scale-up-score:DR7MY0RW \
+    --data-dir out
+```
+
+---
+
+## Full Pipeline (Including Stage 1 PDF Extraction)
+
+```bash
+# Stage 1: Extract from PDFs (GPT-5.4; skip if using released dataset)
+mof-scaleup extract path/to/papers/ --excel-out synthesis_protocols_dataset.xlsx
+
+# Stages 2–4: as above
+```
+
+For stage-by-stage details, see the [Development Documentation](src/mof_scaleup/docs/DEVELOPMENT.md).
+
+---
+
+## Repository Structure
+
+```
+Resub-MOFScale/
+├── synthesis_protocols_dataset.xlsx   # ScaleMOF dataset (start here)
+├── out/
+│   ├── *.jsonl                        # Train/val/test splits (JSONL)
+│   ├── prepared_protocols_with_split.xlsx
+│   └── all_models_with_ci.csv        # Final benchmark table with 95% CI
+├── src/mof_scaleup/
+│   ├── data/                          # Stage 1: PDF extraction
+│   │   ├── pdf_config.json            # Planner-generated focus keywords
+│   │   └── solvent_aliases.json       # Planner-generated solvent table
+│   ├── curate/                        # Stage 2: Label assignment & splitting
+│   │   └── split.py                   # Paper-level split with independent N
+│   ├── train/                         # Stage 3: Fine-tuning
+│   ├── score/                         # Stage 4: PU correction + evaluation
+│   └── prompts/
+│       ├── extraction_v1.json         # Extraction prompt (GPT-5.4)
+│       └── classification_v1.json     # Classification prompt (GPT-4.1)
+├── eval/
+│   ├── run_baselines.py               # GPT / DeepSeek zero-shot baselines
+│   ├── run_classical_baselines.py     # Tabular ML baselines
+│   ├── run_embedding_baselines.py     # Embedding ML baselines (new)
+│   ├── run_revised_baselines.py       # All baselines on revised splits
+│   ├── run_dl_baselines.py            # BiLSTM / BERT baselines
+│   └── README.md                      # Evaluation details
+├── docs/
+│   └── reproducibility/
+│       ├── MODEL_ROLES.md             # Which LLM does what
+│       ├── source_dois.csv            # DOI list for all 940 source papers
+│       └── GIT_COMMIT_CHECKLIST.md
+├── check_r1m5_reproducibility.py      # Reproducibility audit script
+└── pyproject.toml
+```
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE) for details.
+
 pip install -e .
 ```
 
