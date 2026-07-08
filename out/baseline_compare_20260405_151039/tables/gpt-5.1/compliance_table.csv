@@ -1,5 +1,0 @@
-﻿model_name,dataset,n,strict_output_rate,alignment_rate,error_rate
-gpt-5.1,val_gold,65,1.0,1.0,1.0
-gpt-5.1,test_gold,73,1.0,1.0,1.0
-gpt-5.1,val_deploy,441,1.0,1.0,1.0
-gpt-5.1,test_deploy,367,1.0,0.997275204359673,1.0

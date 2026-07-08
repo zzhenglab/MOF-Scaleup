@@ -1,0 +1,4 @@
+model,Bal. Acc.,F1,MCC,ROC-AUC
+LR (embedding),72.3,62.3,54.6,84.6
+RF (embedding),65.1,47.1,43.8,92.6
+GB (embedding),67.4,52.8,46.3,89.2
